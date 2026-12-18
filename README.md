@@ -46,7 +46,7 @@ end
 
 bz = BZ([33, 33]); FillBZ!(bz, uc)
 H = Hamiltonian(uc, bz); DiagonalizeHamiltonian!(H)
-mft = TBMFTModel(Model(uc, bz, H ; T = 0.01, filling = 0.5), orders, [U], IntraQuarticToHopping)
+mft = TBMFTModel(Model(uc, bz, H ; T = 0.01, filling = 0.5), orders, [U])
 
 sc = SolveMFT!(mft, [0.5, -0.5] ; max_iter = 200, tol = 1e-8)
 sc.VOuts[end]          # ≈ [0.69, -0.69]: 2⟨Sz⟩ on the two sites
@@ -57,7 +57,7 @@ mft.MFTEnergy[end]     # mean-field energy per site, ≈ -1.797t
 
 - **Any lattice.** Lattices, unit cells and hoppings come from [TightBindingToolkit.jl](https://github.com/Toronto-Condensed-Matter-Theory/TightBindingToolkit.jl), so any lattice in $d = 1, 2, 3$ works.
 - **Any two-site interaction.** Interactions are rank-4 arrays on bonds. Builders cover the common four-fermion terms: `DensityToPartonCoupling` (Hubbard and density-density) and `SpinToPartonCoupling` (Heisenberg and other spin-spin couplings).
-- **Hopping and pairing orders.** `TBMFTModel` tracks hopping order parameters; `BdGMFTModel` adds pairing. On-site and inter-site decouplings are built in (`IntraQuarticToHopping`, `InterQuarticToHopping`, `InterQuarticToPairing`, …), and you can supply your own.
+- **Hopping and pairing orders.** `TBMFTModel` tracks hopping order parameters; `BdGMFTModel` adds pairing. Each interaction is listed in the channels it decouples into (`BdGMFTModel(model, hopping_orders, pairing_orders; hopping = [U], pairing = [J])`); the on-site or inter-site decoupling is picked from its bonds, and `Param => f` supplies your own.
 - **Energies and finite temperature.** `GetMFTEnergy`, `GetMFTEntropy` and `GetMFTFreeEnergy` return the mean-field energy, entropy and free energy F = E − TS per site, for comparing phases at T > 0.
 - **Configurable solver.** Self-consistency runs through [FixedPointToolkit.jl](https://github.com/Toronto-Condensed-Matter-Theory/FixedPointToolkit.jl), with Anderson mixing by default. The update method, tolerance and maximum number of iterations are all options.
 - **Checkpoints.** Runs can save to JLD2 files and resume from them (`ResumeMFT!`, `ReadMFT`). By default only the final state is saved; `debug = true` keeps the full history of every iteration.

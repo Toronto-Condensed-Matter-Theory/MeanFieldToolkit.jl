@@ -53,7 +53,7 @@ H   =   Hamiltonian(HoppingUC, bz)
 DiagonalizeHamiltonian!(H)
 M   =   Model(HoppingUC, bz, H ; T = T, filling = filling, stat = -1)
 
-mft =   TBMFTModel(M, [Neel], [UParam], IntraQuarticToHopping)
+mft =   TBMFTModel(M, [Neel], [UParam])
 sc  =   SolveMFT!(mft, [0.5] ; max_iter = 300, tol = 1e-8)
 energies    =   copy(mft.MFTEnergy)                         ##### E/site after each iteration (the T loop below adds more)
 

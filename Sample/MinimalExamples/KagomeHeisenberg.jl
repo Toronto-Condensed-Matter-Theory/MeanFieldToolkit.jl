@@ -47,8 +47,8 @@ M   =   Model(UC, bz, H ; T = T, filling = 0.5, stat = -1)   ##### one spinon pe
 ##### Two decouplings of the same model: every channel (magnetic order allowed),
 ##### and spinon hopping only (on-site channels scaled to zero: a spin-liquid ansatz). From the uniform start below the
 ##### latter finds the uniform RVB state; other starting points find dimerized states, which are lower in mean-field theory.
-magnetic    =   TBMFTModel(M, Channels, [JParam], InterQuarticToHopping)
-liquid      =   TBMFTModel(deepcopy(M), deepcopy(Channels), [JParam], InterQuarticToHopping, Dict{String, Float64}("ij" => 1.0, "ii" => 0.0, "jj" => 0.0))
+magnetic    =   TBMFTModel(M, Channels, [JParam])
+liquid      =   TBMFTModel(deepcopy(M), deepcopy(Channels), [JParam] ; MFTScaling = Dict{String, Float64}("ij" => 1.0, "ii" => 0.0, "jj" => 0.0))
 
 ##### Start from the 120° state in the xy plane (S channels = 2⟨S⟩) with a weak uniform spinon hopping
 Initial =   zeros(ComplexF64, length(Channels))

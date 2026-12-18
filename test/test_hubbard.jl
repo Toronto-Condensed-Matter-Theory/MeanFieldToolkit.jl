@@ -45,21 +45,22 @@ end
     @test sc.VOuts[end]      ≈ [0.15744988190597806, 0.8922988470759371, -0.8922988470759371] atol = 1e-8
 end
 
-@testset "Inter/Intra decomposition guard" begin
+@testset "Inter/Intra decomposition choice" begin
     mft     =   SquareHubbard(kSize = 3)
     M, orders, interactions     =   mft.model, mft.HoppingOrders, mft.Interactions
-
-    ##### on-site Hubbard with an inter-site decomposition
-    @test_throws ArgumentError TBMFTModel(M, orders, interactions, InterQuarticToHopping)
-    @test_throws ArgumentError TBMFTModel(M, orders, interactions, Function[InterQuarticToHopping], mft.MFTScaling)
-
-    ##### nearest-neighbour interaction with an on-site decomposition
     VParam  =   Param(1.0, 4)
     AddIsotropicBonds!(VParam, M.uc, 1.0, DensityToPartonCoupling(Matrix{Float64}(I, 2, 2), Matrix{Float64}(I, 2, 2)), "V")
-    @test_throws ArgumentError TBMFTModel(M, orders, [VParam], IntraQuarticToHopping)
+    Mixed   =   deepcopy(VParam)
+    push!(Mixed.unitBonds, Bond(1, 1, [0, 0], first(Mixed.unitBonds).mat, Mixed.dist, Mixed.label))     ##### as from two sites at one position
 
-    ##### correct pairings, and user-defined decompositions, are accepted
-    @test TBMFTModel(M, orders, interactions, IntraQuarticToHopping) isa TBMFTModel
-    @test TBMFTModel(M, orders, [VParam], InterQuarticToHopping) isa TBMFTModel
-    @test TBMFTModel(M, orders, interactions, (U, Chis) -> Dict("ii" => zeros(ComplexF64, 2, 2))) isa TBMFTModel
+    ##### picked from the bonds
+    @test TBMFTModel(M, orders, [interactions; VParam]).MFTDecomposition == [IntraQuarticToHopping, InterQuarticToHopping]
+    @test BdGMFTModel(SquaretJ(kSize = 3).model, Param{2, ComplexF64}[], Param{2, ComplexF64}[] ; pairing = [VParam]).PairingDecomposition == [InterQuarticToPairing]
+    @test_throws ArgumentError TBMFTModel(M, orders, [Mixed])
+
+    ##### an explicit decomposition is kept, and a built-in one on the wrong kind of bond is refused
+    custom  =   (U, Chis) -> Dict("ii" => zeros(ComplexF64, 2, 2))
+    @test TBMFTModel(M, orders, [interactions[1] => custom]).MFTDecomposition == [custom]
+    @test_throws ArgumentError TBMFTModel(M, orders, [interactions[1] => InterQuarticToHopping])
+    @test_throws ArgumentError TBMFTModel(M, orders, [VParam => IntraQuarticToHopping])
 end

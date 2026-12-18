@@ -20,4 +20,5 @@ Pages   = ["MFTDecompose.jl"]
         return Dict("ii" => t_ii, "jj" => t_jj, "ij" => t_ij)
     end
 ```
+* Pass it with its interaction, `TBMFTModel(model, orders, [UParam => CustomDecomposition])` (likewise in the `hopping` and `pairing` lists of `BdGMFTModel`); interactions given without one get the built-in on-site or inter-site decomposition.
 

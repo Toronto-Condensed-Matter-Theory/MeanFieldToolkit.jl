@@ -44,7 +44,7 @@ H   =   Hamiltonian(UC, bz)
 DiagonalizeHamiltonian!(H)
 M   =   Model(UC, bz, H ; T = T, filling = filling, stat = -1)
 
-mft =   TBMFTModel(M, Channels, [UParam], IntraQuarticToHopping)
+mft =   TBMFTModel(M, Channels, [UParam])
 
 ##### Start from a Néel state along z: value of the Sz channel = 2⟨Sz⟩, value of the n channel = n/2.
 ##### Order per site: [Sx, Sy, Sz, n]

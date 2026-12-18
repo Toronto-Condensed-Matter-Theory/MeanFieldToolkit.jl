@@ -50,7 +50,7 @@ for (i, ϕ) in enumerate(ϕs)
     H   =   Hamiltonian(UC, bz)
     DiagonalizeHamiltonian!(H)
     M   =   Model(UC, bz, H ; T = Ts[1], filling = 0.5, stat = -1)
-    mft =   TBMFTModel(M, [t_flux, Ordering], [JParam], Function[InterQuarticToHopping], Dict{String, Float64}("ij" => 1.0, "ii" => 0.0, "jj" => 0.0))
+    mft =   TBMFTModel(M, [t_flux, Ordering], [JParam] ; MFTScaling = Dict{String, Float64}("ij" => 1.0, "ii" => 0.0, "jj" => 0.0))
 
     ##### Solve at each temperature, starting from the previous solution; F = E - TS per site
     Initial =   [0.3, 0.0]

@@ -121,7 +121,7 @@ function hubbard_mft(lattice::Symbol ; t::Float64 = 1.0, U::Float64, filling::Fl
     H       =   Hamiltonian(uc, bz)
     DiagonalizeHamiltonian!(H)
     model   =   Model(uc, bz, H ; T = T, filling = filling, stat = -1)
-    return TBMFTModel(model, vcat(onsite_orders(uc), bond_orders(uc)), [UParam], IntraQuarticToHopping)
+    return TBMFTModel(model, vcat(onsite_orders(uc), bond_orders(uc)), [UParam])
 end
 
 """
@@ -136,7 +136,7 @@ function heisenberg_mft(lattice::Symbol ; J::Float64 = 1.0, T::Float64 = 0.01, k
     DiagonalizeHamiltonian!(H)
     model   =   Model(uc, bz, H ; T = T, filling = 0.5, stat = -1)
     scaling =   Dict{String, Float64}("ij" => 1.0, "ii" => onsite ? 1.0 : 0.0, "jj" => onsite ? 1.0 : 0.0)
-    return TBMFTModel(model, vcat(onsite_orders(uc), bond_orders(uc)), [JParam], InterQuarticToHopping, scaling)
+    return TBMFTModel(model, vcat(onsite_orders(uc), bond_orders(uc)), [JParam] ; MFTScaling = scaling)
 end
 
 """
@@ -154,9 +154,7 @@ function tJ_mft(lattice::Symbol ; t::Float64 = 1.0, J::Float64 = 0.3, δ::Float6
     H           =   Hamiltonian(hop, pair, bz)
     DiagonalizeHamiltonian!(H)
     model       =   BdGModel(hop, pair, bz, H ; T = T, filling = (1 - δ) / 2, stat = -1)
-    on, off     =   Dict("ij" => 1.0, "ii" => 1.0, "jj" => 1.0), Dict("ij" => 0.0, "ii" => 0.0, "jj" => 0.0)
-    return BdGMFTModel(model, vcat(onsite_orders(hop), bond_orders(hop)), bond_orders(pair ; channels = PAIRING_CHANNELS),
-                       [JParam], Function[InterQuarticToHopping], Function[InterQuarticToPairing], on, pairing ? on : off)
+    return BdGMFTModel(model, vcat(onsite_orders(hop), bond_orders(hop)), bond_orders(pair ; channels = PAIRING_CHANNELS) ; hopping = [JParam], pairing = pairing ? [JParam] : [])
 end
 
 order_labels(mft::TBMFTModel)   =   getproperty.(mft.HoppingOrders, :label)

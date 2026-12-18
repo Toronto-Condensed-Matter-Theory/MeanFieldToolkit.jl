@@ -44,7 +44,7 @@ H   =   Hamiltonian(UC, bz)
 DiagonalizeHamiltonian!(H)
 M   =   Model(UC, bz, H ; T = T, filling = filling, stat = -1)
 
-mft =   TBMFTModel(M, Channels, [UParam], IntraQuarticToHopping)
+mft =   TBMFTModel(M, Channels, [UParam])
 
 ##### Start from 120° order in the xy plane: value of the Sμ channel = 2⟨Sμ⟩, value of the n channel = n/2.
 ##### Order per site: [Sx, Sy, Sz, n]

@@ -62,35 +62,19 @@ If `refresh` is set to `true`, then the MFT bonds are deleted and rebuilt from s
         end
 
         @info "Building MFT Decomposed Hamiltonian..."
-        for (i, Interaction) in enumerate(bdgMFT.Interactions)
-            ##### Making unique labels for different interaction parameters
-            HoppingLabels      =   Dict{String, String}()
-            PairingLabels      =   Dict{String, String}()
-            for key in ["ii", "jj", "ij"]
-                HoppingLabels[key]     =   "$(Interaction.label) -> $(bdgMFT.HoppingLabels[key])"
-                PairingLabels[key]     =   "$(Interaction.label) -> $(bdgMFT.PairingLabels[key])"
+        for (Interactions, Decompositions, OrderLookup, uc, scaling, ChannelLabels) in
+                ((bdgMFT.HoppingInteractions, bdgMFT.HoppingDecomposition, HoppingOrderLookup, bdgMFT.model.uc_hop, bdgMFT.HoppingScaling, bdgMFT.HoppingLabels),
+                 (bdgMFT.PairingInteractions, bdgMFT.PairingDecomposition, PairingOrderLookup, bdgMFT.model.uc_pair, bdgMFT.PairingScaling, bdgMFT.PairingLabels))
+            for (i, Interaction) in enumerate(Interactions)
+                ##### Making unique labels for different interaction parameters
+                labels  =   Dict(key => "$(Interaction.label) -> $(ChannelLabels[key])" for key in ["ii", "jj", "ij"])
+                ##### iterating over each bond of the interaction, getting the expectation values, and decomposing the interaction using its MFT decomposition function
+                for (BondKey, U) in Lookup([Interaction])
+                    Expectations    =   GetBondDictionary(OrderLookup, BondKey, uc.localDim)
+                    append!(uc.bonds, GetMFTBonds(Decompositions[i](U, Expectations) ; BondKey = BondKey, uc = uc, scaling = scaling, labels = labels))
+                end
             end
-            ##### Interaction lookup table
-            lookup      =   Lookup([Interaction])
-            ##### iterating over each bond in the lookup table, getting the expectation values (hopping and pairing), and decomposing the interaction using the MFT decomposition function
-            for BondKey in keys(lookup)
-
-                HoppingExpectations =   GetBondDictionary(HoppingOrderLookup, BondKey, bdgMFT.model.uc_hop.localDim)
-                PairingExpectations =   GetBondDictionary(PairingOrderLookup, BondKey, bdgMFT.model.uc_pair.localDim)
-
-                DecomposedHopping   =   bdgMFT.HoppingDecomposition[i](lookup[BondKey] , HoppingExpectations)
-                DecomposedPairing   =   bdgMFT.PairingDecomposition[i](lookup[BondKey] , PairingExpectations)
-
-                HoppingBonds        =   GetMFTBonds(DecomposedHopping ; BondKey = BondKey, uc = bdgMFT.model.uc_hop, scaling = bdgMFT.HoppingScaling, labels = HoppingLabels)
-                append!(bdgMFT.model.uc_hop.bonds, HoppingBonds)
-
-                PairingBonds        =   GetMFTBonds(DecomposedPairing ; BondKey = BondKey, uc = bdgMFT.model.uc_pair, scaling = bdgMFT.PairingScaling, labels = PairingLabels)
-                append!(bdgMFT.model.uc_pair.bonds, PairingBonds)
-
-            end
-
         end
-
     end
 
 

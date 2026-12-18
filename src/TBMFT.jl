@@ -6,7 +6,7 @@ module TBMFT
 
     using ..MeanFieldToolkit.MFTBonds: GetBondCoorelation, GetBondDictionary
     using ..MeanFieldToolkit.MFTEnergies: GetMFTBondEnergies, BondMultiplicity, FermionEntropy
-    using ..MeanFieldToolkit.MFTDecompose: CheckDecompositions
+    using ..MeanFieldToolkit.MFTDecompose: ResolveDecompositions, IntraQuarticToHopping, InterQuarticToHopping
 
 
 @doc """
@@ -15,16 +15,17 @@ module TBMFT
 # Attributes
 - `model              ::  Model`: The tight-binding model on which mean-field simulations are going to run, contains info about free hoppings.
 - `HoppingOrders      ::  Vector{Param{2, R}}`: a vector of order parameters to decompose the interactions in during MFT.
-- `Interactions       ::  Vector{Param{2, FLoat64}}`: the vector of `Param` containing all the information of the interactions acting on the model.
-- `MFTDecomposition   ::  Vector{Function}` : the decomposition function which describes how to take an interaction array + expectation values and give back tight-binding hoppings.
+- `Interactions       ::  Vector{Param{T, Float64}}`: the interactions acting on the model.
+- `MFTDecomposition   ::  Vector{Function}` : the decomposition of each interaction into tight-binding hoppings (see [`ResolveDecompositions`](@ref)).
 - `MFTScaling         ::  Dict{String, Float64}`: relative scaling parameters for different mean-field channels.
 - `ChannelLabels      ::  Dict{String, String}`: The labels of the different mean-field channels.
 
 Initialize this structure using
 ```julia
-TBMFTModel(model::Model, HoppingOrders::Vector{Param{2, R}}, Interactions::Vector{Param{T, Float64}}, MFTDecomposition::Vector{Function} ; ChannelLabels :: Dict{String, String} = Dict{String, String}("ij" => "Hopping", "ii" => "Hopping On-Site", "jj" => "Hopping On-Site"))
-TBMFTModel(model::Model, HoppingOrders::Vector{Param{2, R}}, Interactions::Vector{Param{T, Float64}}, MFTDecomposition::Vector{Function}, MFTScaling::Dict{String, Float64} ; ChannelLabels :: Dict{String, String} = Dict{String, String}("ij" => "Hopping", "ii" => "Hopping On-Site", "jj" => "Hopping On-Site"))
+TBMFTModel(model::Model, HoppingOrders::Vector{Param{2, R}}, Interactions::AbstractVector ; MFTScaling::Dict{String, Float64} = Dict("ij" => 1.0, "ii" => 1.0, "jj" => 1.0), ChannelLabels::Dict{String, String} = Dict("ij" => "Hopping", "ii" => "Hopping On-Site", "jj" => "Hopping On-Site"))
 ```
+Each interaction is decomposed with [`IntraQuarticToHopping`](@ref) on on-site bonds and [`InterQuarticToHopping`](@ref) otherwise;
+an entry `Param => f` uses its own decomposition `f`.
 """
     mutable struct TBMFTModel{T, R}
         ##### TightBinding Model for MFT
@@ -40,42 +41,13 @@ TBMFTModel(model::Model, HoppingOrders::Vector{Param{2, R}}, Interactions::Vecto
         MFTScaling          ::  Dict{String, Float64}
         ##### The user defined labels of the different MFT channels
         ChannelLabels       ::  Dict{String, String}
+    end
 
+    function TBMFTModel(model::Model, HoppingOrders::Vector{Param{2, R}}, Interactions::AbstractVector ; MFTScaling::Dict{String, Float64} = Dict("ij" => 1.0, "ii" => 1.0, "jj" => 1.0), ChannelLabels::Dict{String, String} = Dict("ij" => "Hopping", "ii" => "Hopping On-Site", "jj" => "Hopping On-Site")) where {R <: Union{Float64, ComplexF64}}
 
-        function TBMFTModel(model::Model, HoppingOrders::Vector{Param{2, R}}, Interactions::Vector{Param{T, Float64}} , MFTDecomposition::Vector{Function} ; ChannelLabels :: Dict{String, String} = Dict{String, String}("ij" => "Hopping", "ii" => "Hopping On-Site", "jj" => "Hopping On-Site")) where {T, R <: Union{Float64, ComplexF64}}
+        Params, Decompositions  =   ResolveDecompositions(Interactions, IntraQuarticToHopping, InterQuarticToHopping)
 
-            @debug "`MFTScaling` attribute not passed. Resorting to default values of uniform relative scaling for every channel!"
-            MFTScaling      =   Dict{String, Float64}("ij" => 1.0, "ii" => 1.0, "jj" => 1.0)
-
-            CheckDecompositions(Interactions, MFTDecomposition)
-
-            return new{T, R}(model, HoppingOrders, Interactions, MFTDecomposition, Float64[], MFTScaling, ChannelLabels)
-        end
-
-        function TBMFTModel(model::Model, HoppingOrders::Vector{Param{2, R}}, Interactions::Vector{Param{T, Float64}}, MFTDecomposition::Vector{Function}, MFTScaling::Dict{String, Float64} ; ChannelLabels :: Dict{String, String} = Dict{String, String}("ij" => "Hopping", "ii" => "Hopping On-Site", "jj" => "Hopping On-Site")) where {T, R <: Union{Float64, ComplexF64}}
-
-            CheckDecompositions(Interactions, MFTDecomposition)
-
-            return new{T, R}(model, HoppingOrders, Interactions, MFTDecomposition, Float64[], MFTScaling, ChannelLabels)
-        end
-
-        function TBMFTModel(model::Model, HoppingOrders::Vector{Param{2, R}}, Interactions::Vector{Param{T, Float64}} , MFTDecomposition::Function ; ChannelLabels :: Dict{String, String} = Dict{String, String}("ij" => "Hopping", "ii" => "Hopping On-Site", "jj" => "Hopping On-Site")) where {T, R <: Union{Float64, ComplexF64}}
-
-            @debug "`MFTScaling` attribute not passed. Resorting to default values of uniform relative scaling for every channel!"
-            MFTScaling      =   Dict{String, Float64}("ij" => 1.0, "ii" => 1.0, "jj" => 1.0)
-
-            CheckDecompositions(Interactions, MFTDecomposition)
-
-            return new{T, R}(model, HoppingOrders, Interactions, repeat(Function[MFTDecomposition], length(Interactions)), Float64[], MFTScaling, ChannelLabels)
-        end
-
-        function TBMFTModel(model::Model, HoppingOrders::Vector{Param{2, R}}, Interactions::Vector{Param{T, Float64}}, MFTDecomposition::Function, MFTScaling::Dict{String, Float64} ; ChannelLabels :: Dict{String, String} = Dict{String, String}("ij" => "Hopping", "ii" => "Hopping On-Site", "jj" => "Hopping On-Site")) where {T, R <: Union{Float64, ComplexF64}}
-
-            CheckDecompositions(Interactions, MFTDecomposition)
-
-            return new{T, R}(model, HoppingOrders, Interactions, repeat(Function[MFTDecomposition], length(Interactions)), Float64[], MFTScaling, ChannelLabels)
-        end
-
+        return TBMFTModel(model, HoppingOrders, Params, Decompositions, Float64[], MFTScaling, ChannelLabels)
     end
 
 

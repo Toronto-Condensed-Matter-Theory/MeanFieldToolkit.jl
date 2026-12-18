@@ -21,10 +21,12 @@ function interaction_energy(mft::BdGMFTModel)
     hl  =   Dict{Tuple, Matrix{ComplexF64}}(Lookup(mft.HoppingOrders))
     pl  =   Dict{Tuple, Matrix{ComplexF64}}(Lookup(mft.PairingOrders))
     E   =   0.0
-    for (i, int) in enumerate(mft.Interactions), (key, U) in Lookup([int])
+    for (i, int) in enumerate(mft.HoppingInteractions), (key, U) in Lookup([int])
         h   =   GetBondDictionary(hl, key, 2)
-        p   =   GetBondDictionary(pl, key, 2)
         E   +=  GetMFTBondEnergies(h, mft.HoppingDecomposition[i](U, h), mft.model.uc_hop ; scaling = mft.HoppingScaling)
+    end
+    for (i, int) in enumerate(mft.PairingInteractions), (key, U) in Lookup([int])
+        p   =   GetBondDictionary(pl, key, 2)
         E   +=  GetMFTBondEnergies(p, mft.PairingDecomposition[i](U, p), mft.model.uc_pair ; scaling = mft.PairingScaling, onsite_weight = 1.0)
     end
     return E / length(mft.model.uc_hop.basis)
@@ -48,7 +50,7 @@ function tJ_fock(J ; δ = 0.1, kSize = 15)
     H       =   Hamiltonian(uc, bz)
     DiagonalizeHamiltonian!(H)
     M       =   Model(uc, bz, H ; T = 1e-3, filling = (1 - δ) / 2, stat = -1)
-    return TBMFTModel(M, vcat(onsite_orders(uc), bond_orders(uc)), [JParam], InterQuarticToHopping, Dict{String, Float64}("ij" => 1.0, "ii" => 0.0, "jj" => 0.0))
+    return TBMFTModel(M, vcat(onsite_orders(uc), bond_orders(uc)), [JParam] ; MFTScaling = Dict{String, Float64}("ij" => 1.0, "ii" => 0.0, "jj" => 0.0))
 end
 
 ##### attractive Hubbard model: on-site s-wave pairing
@@ -61,7 +63,7 @@ function attractive_hubbard(U ; kSize = 15)
     H       =   Hamiltonian(hop, pair, bz)
     DiagonalizeHamiltonian!(H)
     M       =   BdGModel(hop, pair, bz, H ; T = 1e-3, filling = 0.4, stat = -1)
-    return BdGMFTModel(M, onsite_orders(hop), onsite_orders(pair ; channels = PAIRING_CHANNELS[1:1]), [UParam], IntraQuarticToHopping, IntraQuarticToPairing)
+    return BdGMFTModel(M, onsite_orders(hop), onsite_orders(pair ; channels = PAIRING_CHANNELS[1:1]) ; hopping = [UParam], pairing = [UParam])
 end
 
 ##### renormalized square t-J model of models.jl (s-hopping + d-wave pairing), with J as a parameter
@@ -87,7 +89,7 @@ function SquaretJ_J(J ; filling = 0.4, kSize = 15)
     H       =   Hamiltonian(HoppingUC, PairingUC, bz)
     DiagonalizeHamiltonian!(H)
     M       =   BdGModel(HoppingUC, PairingUC, bz, H ; T = 0.001, filling = filling, stat = -1)
-    return BdGMFTModel(M, [t_s], [p_d], [JParam], InterQuarticToHopping, InterQuarticToPairing)
+    return BdGMFTModel(M, [t_s], [p_d] ; hopping = [JParam], pairing = [JParam])
 end
 
 random_start(n ; seed = 3) = (rng = Xoshiro(seed); 0.3 .* (randn(rng, n) .+ im .* randn(rng, n)))
@@ -162,7 +164,7 @@ random_start(n ; seed = 3) = (rng = Xoshiro(seed); 0.3 .* (randn(rng, n) .+ im .
             H       =   Hamiltonian(uc, bz)
             DiagonalizeHamiltonian!(H)
             M       =   Model(uc, bz, H ; T = 0.05, filling = 0.4, stat = -1)
-            return TBMFTModel(M, vcat(onsite_orders(uc), bond_orders(uc)), [JParam], InterQuarticToHopping)
+            return TBMFTModel(M, vcat(onsite_orders(uc), bond_orders(uc)), [JParam])
         end
         λ, h        =   0.6, 6e-4
         mft         =   tJ_metal(λ)

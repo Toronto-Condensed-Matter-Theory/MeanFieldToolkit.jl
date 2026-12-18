@@ -30,7 +30,7 @@ function SquareHubbard(; U::Float64 = 8.0, kSize::Int64 = 15, filling::Float64 =
     M       =   Model(UC, bz, H; T = 1e-5, filling = filling, stat = -1)
     SolveModel!(M)
 
-    return TBMFTModel(M, [t_s, Neel_1, Neel_2], [UParam], IntraQuarticToHopping)
+    return TBMFTModel(M, [t_s, Neel_1, Neel_2], [UParam])
 end
 
 ##### 1D chain, two-site unit cell, on-site Hubbard U, order parameters [s-hopping, Sz_1, Sz_2]
@@ -60,7 +60,7 @@ function ChainHubbard(; U::Float64 = 6.0, kSize::Int64 = 31) :: TBMFTModel
     M       =   Model(UC, bz, H; T = 1e-5, filling = 0.5, stat = -1)
     SolveModel!(M)
 
-    return TBMFTModel(M, [t_s, Neel_1, Neel_2], [UParam], IntraQuarticToHopping)
+    return TBMFTModel(M, [t_s, Neel_1, Neel_2], [UParam])
 end
 
 ##### Renormalized square-lattice t-J model with d-wave pairing (reduced Sample/RenormalizedSquaretJ.jl), order parameters [s-hopping, d-wave pairing]
@@ -96,5 +96,5 @@ function SquaretJ(; filling::Float64 = 0.4, kSize::Int64 = 15) :: BdGMFTModel
     M           =   BdGModel(HoppingUC, PairingUC, bz, H; T = 0.001, filling = filling, stat = -1)
     SolveModel!(M)
 
-    return BdGMFTModel(M, [t_s], [p_d], [JParam], InterQuarticToHopping, InterQuarticToPairing)
+    return BdGMFTModel(M, [t_s], [p_d] ; hopping = [JParam], pairing = [JParam])
 end

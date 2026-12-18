@@ -103,7 +103,7 @@ function kagome_flux_scan()
         H   =   Hamiltonian(uc, bz)
         DiagonalizeHamiltonian!(H)
         M   =   Model(uc, bz, H ; T = Ts[1], filling = 0.5, stat = -1)
-        mft =   TBMFTModel(M, [t_flux], [JParam], Function[InterQuarticToHopping], Dict{String, Float64}("ij" => 1.0, "ii" => 0.0, "jj" => 0.0))
+        mft =   TBMFTModel(M, [t_flux], [JParam] ; MFTScaling = Dict{String, Float64}("ij" => 1.0, "ii" => 0.0, "jj" => 0.0))
         x   =   [0.3]
         for (j, T) in enumerate(Ts)
             mft.model.T =   T

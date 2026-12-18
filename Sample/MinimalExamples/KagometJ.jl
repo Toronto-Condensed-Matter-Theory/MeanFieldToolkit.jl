@@ -59,7 +59,7 @@ FillBZ!(bz, HoppingUC)
 H   =   Hamiltonian(HoppingUC, PairingUC, bz)
 DiagonalizeHamiltonian!(H)
 M   =   BdGModel(HoppingUC, PairingUC, bz, H ; T = T, filling = (1 - δ) / 2, stat = -1)
-mft =   BdGMFTModel(M, HoppingOrders, PairingOrders, [JParam], InterQuarticToHopping, InterQuarticToPairing)
+mft =   BdGMFTModel(M, HoppingOrders, PairingOrders ; hopping = [JParam], pairing = [JParam])
 
 ##### Start with weak magnetic order, uniform hopping, and singlet pairing Δ ∝ e^{2iθ} on a bond at angle θ
 ##### (d-wave for the square lattice, d + id for the triangular and honeycomb lattices), so no order is excluded by symmetry.

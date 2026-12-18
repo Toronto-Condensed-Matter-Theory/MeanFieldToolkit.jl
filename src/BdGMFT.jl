@@ -6,7 +6,7 @@ module BdGMFT
 
     using ..MeanFieldToolkit.MFTBonds: GetBondCoorelation, GetBondDictionary
     using ..MeanFieldToolkit.MFTEnergies: GetMFTBondEnergies, BondMultiplicity, FermionEntropy
-    using ..MeanFieldToolkit.MFTDecompose: CheckDecompositions
+    using ..MeanFieldToolkit.MFTDecompose: ResolveDecompositions, IntraQuarticToHopping, InterQuarticToHopping, IntraQuarticToPairing, InterQuarticToPairing
 
     import ..MeanFieldToolkit.TBMFT: GetMFTEnergy, GetMFTEntropy, GetMFTFreeEnergy
     
@@ -15,34 +15,35 @@ module BdGMFT
 `BdGMFTModel{T, R, S}` is a data type representing a general mean-field simulation on a BdG model.
 
 # Attributes
-- `model              ::  Model`: The BdG model on which mean-field simulations are going to run, contains info about free hopping and pairing.
-- `HoppingOrders      ::  Vector{Param{2, R}}`: a vector of hopping order parameters to decompose the interactions in during MFT.
-- `PairingOrders      ::  Vector{Param{2, R}}`: a vector of pairing order parameters to decompose the interactions in during MFT.
-- `Interactions       ::  Vector{Param{2, FLoat64}}`: the vector of `Param` containing all the information of the interactions acting on the model.
-- `HoppingDecomposition   ::  Vector{Function}` : the decomposition function which describes how to take an interaction array + hopping expectation values and give back tight-binding hoppings.
-- `HoppingDecomposition   ::  Vector{Function}` : the decomposition function which describes how to take an interaction array + pairing expectation values and give back BdG pairings.
-- `HoppingScaling     ::  Dict{String, Float64}`: relative scaling parameters for different hopping mean-field channels.
-- `PairingScaling     ::  Dict{String, Float64}`: relative scaling parameters for different pairing mean-field channels.
-- `HoppingLabels      ::  Dict{String, String}`: The labels of the different hopping mean-field channels.
-- `PairingLabels      ::  Dict{String, String}`: The labels of the different hopping mean-field channels.
+- `model                  ::  BdGModel`: The BdG model on which mean-field simulations are going to run, contains info about free hopping and pairing.
+- `HoppingOrders          ::  Vector{Param{2, R}}`: a vector of hopping order parameters to decompose the interactions in during MFT.
+- `PairingOrders          ::  Vector{Param{2, S}}`: a vector of pairing order parameters to decompose the interactions in during MFT.
+- `HoppingInteractions    ::  Vector{Param{T, Float64}}`: the interactions decomposed into hoppings, with their `HoppingDecomposition`.
+- `PairingInteractions    ::  Vector{Param{T, Float64}}`: the interactions decomposed into pairings, with their `PairingDecomposition`.
+- `HoppingScaling         ::  Dict{String, Float64}`: relative scaling parameters for different hopping mean-field channels.
+- `PairingScaling         ::  Dict{String, Float64}`: relative scaling parameters for different pairing mean-field channels.
+- `HoppingLabels          ::  Dict{String, String}`: The labels of the different hopping mean-field channels.
+- `PairingLabels          ::  Dict{String, String}`: The labels of the different pairing mean-field channels.
 
-Initialize this structure using 
+Initialize this structure using
 ```julia
-BdGMFTModel(model::BdGModel, HoppingOrders::Vector{Param{2, R}}, PairingOrders::Vector{Param{2, S}}, Interactions::Vector{Param{T, Float64}} , HoppingDecomposition::Vector{Function}, PairingDecomposition::Vector{Function} ; HoppingLabels::Dict{String, String} = Dict{String, String}("ij" => "Hopping", "ii" => "Hopping On-Site", "jj" => "Hopping On-Site"), PairingLabels::Dict{String, String} = Dict{String, String}("ij" => "Pairing", "ii" => "Pairing On-Site", "jj" => "Pairing On-Site"))
-BdGMFTModel(model::BdGModel, HoppingOrders::Vector{Param{2, R}}, PairingOrders::Vector{Param{2, S}}, Interactions::Vector{Param{T, Float64}} , HoppingDecomposition::Vector{Function}, PairingDecomposition::Vector{Function}, HoppingScaling::Dict{String, Float64}, PairingScaling::Dict{String, Float64} ; HoppingLabels::Dict{String, String} = Dict{String, String}("ij" => "Hopping", "ii" => "Hopping On-Site", "jj" => "Hopping On-Site"), PairingLabels::Dict{String, String} = Dict{String, String}("ij" => "Pairing", "ii" => "Pairing On-Site", "jj" => "Pairing On-Site"))
-BdGMFTModel(model::BdGModel, PairingOrders::Vector{Param{2, S}}, Interactions::Vector{Param{T, Float64}} , HoppingDecomposition::Vector{Function}, PairingDecomposition::Vector{Function} ; HoppingLabels::Dict{String, String} = Dict{String, String}("ij" => "Hopping", "ii" => "Hopping On-Site", "jj" => "Hopping On-Site"), PairingLabels::Dict{String, String} = Dict{String, String}("ij" => "Pairing", "ii" => "Pairing On-Site", "jj" => "Pairing On-Site"))
-BdGMFTModel(model::BdGModel, PairingOrders::Vector{Param{2, S}}, Interactions::Vector{Param{T, Float64}} , HoppingDecomposition::Vector{Function}, PairingDecomposition::Vector{Function}, HoppingScaling::Dict{String, Float64}, PairingScaling::Dict{String, Float64} ; HoppingLabels::Dict{String, String} = Dict{String, String}("ij" => "Hopping", "ii" => "Hopping On-Site", "jj" => "Hopping On-Site"), PairingLabels::Dict{String, String} = Dict{String, String}("ij" => "Pairing", "ii" => "Pairing On-Site", "jj" => "Pairing On-Site"))
+BdGMFTModel(model::BdGModel, HoppingOrders::Vector{Param{2, R}}, PairingOrders::Vector{Param{2, S}} ; hopping::AbstractVector = [], pairing::AbstractVector = [], HoppingScaling, PairingScaling, HoppingLabels, PairingLabels)
 ```
+An interaction listed in `hopping` is decomposed into hoppings ([`IntraQuarticToHopping`](@ref) on on-site bonds,
+[`InterQuarticToHopping`](@ref) otherwise), one listed in `pairing` into pairings ([`IntraQuarticToPairing`](@ref),
+[`InterQuarticToPairing`](@ref)); list it in both for both channels. An entry `Param => f` uses its own decomposition `f`.
+Scalings default to 1 in every channel.
 """
-    mutable struct BdGMFTModel{T, R, S} 
+    mutable struct BdGMFTModel{T, R, S}
         ##### The full BdG MFT Model
         model                   ::  BdGModel
         ##### Two vectors of Params tracking hopping and pairing order parameters.
         HoppingOrders           ::  Vector{Param{2, R}}
         PairingOrders           ::  Vector{Param{2, S}}
-        ##### The vector of param tracking information about the interactions, and the corresponding MFT decomposition functions for hopping and pairing
-        Interactions            ::  Vector{Param{T, Float64}}
+        ##### The interactions of each channel and their MFT decomposition functions
+        HoppingInteractions     ::  Vector{Param{T, Float64}}
         HoppingDecomposition    ::  Vector{Function}
+        PairingInteractions     ::  Vector{Param{T, Float64}}
         PairingDecomposition    ::  Vector{Function}
         ##### The MFT expectation value of the full interacting Hamiltonian
         MFTEnergy               ::  Vector{Float64}
@@ -52,109 +53,16 @@ BdGMFTModel(model::BdGModel, PairingOrders::Vector{Param{2, S}}, Interactions::V
         ##### The user defined labels of the different MFT channels for hopping and pairing
         HoppingLabels           ::  Dict{String, String}
         PairingLabels           ::  Dict{String, String}
-
-        ##### TODO : Add a method which takes in a single decomposition function
-        function BdGMFTModel(model::BdGModel, HoppingOrders::Vector{Param{2, R}}, PairingOrders::Vector{Param{2, S}}, Interactions::Vector{Param{T, Float64}} , HoppingDecomposition::Vector{Function}, PairingDecomposition::Vector{Function} ; HoppingLabels::Dict{String, String} = Dict{String, String}("ij" => "Hopping", "ii" => "Hopping On-Site", "jj" => "Hopping On-Site"), PairingLabels::Dict{String, String} = Dict{String, String}("ij" => "Pairing", "ii" => "Pairing On-Site", "jj" => "Pairing On-Site")) where {T, R <: Union{Float64, ComplexF64}, S <: Union{Float64, ComplexF64}}
-
-            @debug "Scaling attributes not passed. Resorting to default values of uniform relative scaling for every channel!"
-            HoppingScaling      =   Dict{String, Float64}("ij" => 1.0, "ii" => 1.0, "jj" => 1.0)
-            PairingScaling      =   Dict{String, Float64}("ij" => 1.0, "ii" => 1.0, "jj" => 1.0)
-
-            CheckDecompositions(Interactions, HoppingDecomposition)
-            CheckDecompositions(Interactions, PairingDecomposition)
-
-            return new{T, R, S}(model, HoppingOrders, PairingOrders, Interactions, HoppingDecomposition, PairingDecomposition, Float64[], HoppingScaling, PairingScaling, HoppingLabels, PairingLabels)
-
-        end
-
-        function BdGMFTModel(model::BdGModel, HoppingOrders::Vector{Param{2, R}}, PairingOrders::Vector{Param{2, S}}, Interactions::Vector{Param{T, Float64}} , HoppingDecomposition::Vector{Function}, PairingDecomposition::Vector{Function}, HoppingScaling::Dict{String, Float64}, PairingScaling::Dict{String, Float64} ; HoppingLabels::Dict{String, String} = Dict{String, String}("ij" => "Hopping", "ii" => "Hopping On-Site", "jj" => "Hopping On-Site"), PairingLabels::Dict{String, String} = Dict{String, String}("ij" => "Pairing", "ii" => "Pairing On-Site", "jj" => "Pairing On-Site")) where {T, R <: Union{Float64, ComplexF64}, S <: Union{Float64, ComplexF64}}
-
-            CheckDecompositions(Interactions, HoppingDecomposition)
-            CheckDecompositions(Interactions, PairingDecomposition)
-
-            return new{T, R, S}(model, HoppingOrders, PairingOrders, Interactions, HoppingDecomposition, PairingDecomposition, Float64[], HoppingScaling, PairingScaling, HoppingLabels, PairingLabels)
-
-        end
-
-        function BdGMFTModel(model::BdGModel, PairingOrders::Vector{Param{2, S}}, Interactions::Vector{Param{T, Float64}} , HoppingDecomposition::Vector{Function}, PairingDecomposition::Vector{Function} ; HoppingLabels::Dict{String, String} = Dict{String, String}("ij" => "Hopping", "ii" => "Hopping On-Site", "jj" => "Hopping On-Site"), PairingLabels::Dict{String, String} = Dict{String, String}("ij" => "Pairing", "ii" => "Pairing On-Site", "jj" => "Pairing On-Site")) where {T, S <: Union{Float64, ComplexF64}}
-
-            @warn "No Hopping Order parameters passed."
-            HoppingOrders       =   Param{2, S}[]
-
-            @debug "Scaling attributes not passed. Resorting to default values of uniform relative scaling for every channel!"
-            HoppingScaling      =   Dict{String, Float64}("ij" => 1.0, "ii" => 1.0, "jj" => 1.0)
-            PairingScaling      =   Dict{String, Float64}("ij" => 1.0, "ii" => 1.0, "jj" => 1.0)
-
-            CheckDecompositions(Interactions, HoppingDecomposition)
-            CheckDecompositions(Interactions, PairingDecomposition)
-
-            return new{T, S, S}(model, HoppingOrders, PairingOrders, Interactions, HoppingDecomposition, PairingDecomposition, Float64[], HoppingScaling, PairingScaling, HoppingLabels, PairingLabels)
-
-        end
-
-        function BdGMFTModel(model::BdGModel, PairingOrders::Vector{Param{2, S}}, Interactions::Vector{Param{T, Float64}} , HoppingDecomposition::Vector{Function}, PairingDecomposition::Vector{Function}, HoppingScaling::Dict{String, Float64}, PairingScaling::Dict{String, Float64} ; HoppingLabels::Dict{String, String} = Dict{String, String}("ij" => "Hopping", "ii" => "Hopping On-Site", "jj" => "Hopping On-Site"), PairingLabels::Dict{String, String} = Dict{String, String}("ij" => "Pairing", "ii" => "Pairing On-Site", "jj" => "Pairing On-Site")) where {T, S <: Union{Float64, ComplexF64}}
-
-            @warn "No Hopping Order parameters passed."
-            HoppingOrders       =   Param{2, S}[]
-
-            CheckDecompositions(Interactions, HoppingDecomposition)
-            CheckDecompositions(Interactions, PairingDecomposition)
-
-            return new{T, S, S}(model, HoppingOrders, PairingOrders, Interactions, HoppingDecomposition, PairingDecomposition, Float64[], HoppingScaling, PairingScaling, HoppingLabels, PairingLabels)
-
-        end
-
-        function BdGMFTModel(model::BdGModel, HoppingOrders::Vector{Param{2, R}}, PairingOrders::Vector{Param{2, S}}, Interactions::Vector{Param{T, Float64}} , HoppingDecomposition::Function, PairingDecomposition::Function ; HoppingLabels::Dict{String, String} = Dict{String, String}("ij" => "Hopping", "ii" => "Hopping On-Site", "jj" => "Hopping On-Site"), PairingLabels::Dict{String, String} = Dict{String, String}("ij" => "Pairing", "ii" => "Pairing On-Site", "jj" => "Pairing On-Site")) where {T, R <: Union{Float64, ComplexF64}, S <: Union{Float64, ComplexF64}}
-
-            @debug "Scaling attributes not passed. Resorting to default values of uniform relative scaling for every channel!"
-            HoppingScaling      =   Dict{String, Float64}("ij" => 1.0, "ii" => 1.0, "jj" => 1.0)
-            PairingScaling      =   Dict{String, Float64}("ij" => 1.0, "ii" => 1.0, "jj" => 1.0)
-
-            CheckDecompositions(Interactions, HoppingDecomposition)
-            CheckDecompositions(Interactions, PairingDecomposition)
-
-            return new{T, R, S}(model, HoppingOrders, PairingOrders, Interactions, repeat(Function[HoppingDecomposition], length(Interactions)), repeat(Function[PairingDecomposition], length(Interactions)), Float64[], HoppingScaling, PairingScaling, HoppingLabels, PairingLabels)
-
-        end
-
-        function BdGMFTModel(model::BdGModel, HoppingOrders::Vector{Param{2, R}}, PairingOrders::Vector{Param{2, S}}, Interactions::Vector{Param{T, Float64}} , HoppingDecomposition::Function, PairingDecomposition::Function, HoppingScaling::Dict{String, Float64}, PairingScaling::Dict{String, Float64} ; HoppingLabels::Dict{String, String} = Dict{String, String}("ij" => "Hopping", "ii" => "Hopping On-Site", "jj" => "Hopping On-Site"), PairingLabels::Dict{String, String} = Dict{String, String}("ij" => "Pairing", "ii" => "Pairing On-Site", "jj" => "Pairing On-Site")) where {T, R <: Union{Float64, ComplexF64}, S <: Union{Float64, ComplexF64}}
-
-            CheckDecompositions(Interactions, HoppingDecomposition)
-            CheckDecompositions(Interactions, PairingDecomposition)
-
-            return new{T, R, S}(model, HoppingOrders, PairingOrders, Interactions, repeat(Function[HoppingDecomposition], length(Interactions)), repeat(Function[PairingDecomposition], length(Interactions)), Float64[], HoppingScaling, PairingScaling, HoppingLabels, PairingLabels)
-
-        end
-
-        function BdGMFTModel(model::BdGModel, PairingOrders::Vector{Param{2, S}}, Interactions::Vector{Param{T, Float64}} , HoppingDecomposition::Function, PairingDecomposition::Function ; HoppingLabels::Dict{String, String} = Dict{String, String}("ij" => "Hopping", "ii" => "Hopping On-Site", "jj" => "Hopping On-Site"), PairingLabels::Dict{String, String} = Dict{String, String}("ij" => "Pairing", "ii" => "Pairing On-Site", "jj" => "Pairing On-Site")) where {T, S <: Union{Float64, ComplexF64}}
-
-            @warn "No Hopping Order parameters passed."
-            HoppingOrders       =   Param{2, S}[]
-
-            @debug "Scaling attributes not passed. Resorting to default values of uniform relative scaling for every channel!"
-            HoppingScaling      =   Dict{String, Float64}("ij" => 1.0, "ii" => 1.0, "jj" => 1.0)
-            PairingScaling      =   Dict{String, Float64}("ij" => 1.0, "ii" => 1.0, "jj" => 1.0)
-
-            CheckDecompositions(Interactions, HoppingDecomposition)
-            CheckDecompositions(Interactions, PairingDecomposition)
-
-            return new{T, S, S}(model, HoppingOrders, PairingOrders, Interactions, repeat(Function[HoppingDecomposition], length(Interactions)), repeat(Function[PairingDecomposition], length(Interactions)), Float64[], HoppingScaling, PairingScaling, HoppingLabels, PairingLabels)
-
-        end
-
-        function BdGMFTModel(model::BdGModel, PairingOrders::Vector{Param{2, S}}, Interactions::Vector{Param{T, Float64}} , HoppingDecomposition::Function, PairingDecomposition::Function, HoppingScaling::Dict{String, Float64}, PairingScaling::Dict{String, Float64} ; HoppingLabels::Dict{String, String} = Dict{String, String}("ij" => "Hopping", "ii" => "Hopping On-Site", "jj" => "Hopping On-Site"), PairingLabels::Dict{String, String} = Dict{String, String}("ij" => "Pairing", "ii" => "Pairing On-Site", "jj" => "Pairing On-Site")) where {T, S <: Union{Float64, ComplexF64}}
-
-            @warn "No Hopping Order parameters passed."
-            HoppingOrders       =   Param{2, S}[]
-
-            CheckDecompositions(Interactions, HoppingDecomposition)
-            CheckDecompositions(Interactions, PairingDecomposition)
-
-            return new{T, S, S}(model, HoppingOrders, PairingOrders, Interactions, repeat(Function[HoppingDecomposition], length(Interactions)), repeat(Function[PairingDecomposition], length(Interactions)), Float64[], HoppingScaling, PairingScaling, HoppingLabels, PairingLabels)
-
-        end
-
     end
+
+    function BdGMFTModel(model::BdGModel, HoppingOrders::Vector{Param{2, R}}, PairingOrders::Vector{Param{2, S}} ; hopping::AbstractVector = Param{4, Float64}[], pairing::AbstractVector = Param{4, Float64}[], HoppingScaling::Dict{String, Float64} = Dict("ij" => 1.0, "ii" => 1.0, "jj" => 1.0), PairingScaling::Dict{String, Float64} = Dict("ij" => 1.0, "ii" => 1.0, "jj" => 1.0), HoppingLabels::Dict{String, String} = Dict("ij" => "Hopping", "ii" => "Hopping On-Site", "jj" => "Hopping On-Site"), PairingLabels::Dict{String, String} = Dict("ij" => "Pairing", "ii" => "Pairing On-Site", "jj" => "Pairing On-Site")) where {R <: Union{Float64, ComplexF64}, S <: Union{Float64, ComplexF64}}
+
+        Hopping, HoppingDecomposition   =   ResolveDecompositions(hopping, IntraQuarticToHopping, InterQuarticToHopping)
+        Pairing, PairingDecomposition   =   ResolveDecompositions(pairing, IntraQuarticToPairing, InterQuarticToPairing)
+
+        return BdGMFTModel(model, HoppingOrders, PairingOrders, Hopping, HoppingDecomposition, Pairing, PairingDecomposition, Float64[], HoppingScaling, PairingScaling, HoppingLabels, PairingLabels)
+    end
+
 
     ##### /// TODO: Add Free Hopping and pairing energies also
     ##### TODO: Test
@@ -192,19 +100,13 @@ Returns the total mean-field energy of the BdG model including decomposed intera
         HoppingOrderLookup =   Dict{Tuple, Matrix{ComplexF64}}(Lookup(bdgMFT.HoppingOrders))
         PairingOrderLookup =   Dict{Tuple, Matrix{ComplexF64}}(Lookup(bdgMFT.PairingOrders))
 
-        for (i, Interaction) in enumerate(bdgMFT.Interactions)
-            IntLookup      =   Lookup([Interaction])
-
-            for BondKey in keys(IntLookup)
-                HoppingExpectations =   GetBondDictionary(HoppingOrderLookup, BondKey, bdgMFT.model.uc_hop.localDim)
-                PairingExpectations =   GetBondDictionary(PairingOrderLookup, BondKey, bdgMFT.model.uc_pair.localDim)
-
-                DecomposedHopping   =   bdgMFT.HoppingDecomposition[i](IntLookup[BondKey] , HoppingExpectations)
-                DecomposedPairing   =   bdgMFT.PairingDecomposition[i](IntLookup[BondKey] , PairingExpectations)
-
-                ##### GetMFTBondEnergies returns the double-counting energy ½⟨V_MF⟩ directly; on-site pairing terms carry a Hermitian conjugate, so they are not halved.
-                DC_Energy += GetMFTBondEnergies(HoppingExpectations, DecomposedHopping, bdgMFT.model.uc_hop ; scaling = bdgMFT.HoppingScaling)
-                DC_Energy += GetMFTBondEnergies(PairingExpectations, DecomposedPairing, bdgMFT.model.uc_pair ; scaling = bdgMFT.PairingScaling, onsite_weight = 1.0)
+        ##### GetMFTBondEnergies returns the double-counting energy ½⟨V_MF⟩ directly; on-site pairing terms carry a Hermitian conjugate, so they are not halved.
+        for (Interactions, Decompositions, OrderLookup, uc, scaling, onsite_weight) in
+                ((bdgMFT.HoppingInteractions, bdgMFT.HoppingDecomposition, HoppingOrderLookup, bdgMFT.model.uc_hop, bdgMFT.HoppingScaling, 0.5),
+                 (bdgMFT.PairingInteractions, bdgMFT.PairingDecomposition, PairingOrderLookup, bdgMFT.model.uc_pair, bdgMFT.PairingScaling, 1.0))
+            for (i, Interaction) in enumerate(Interactions), (BondKey, U) in Lookup([Interaction])
+                Expectations    =   GetBondDictionary(OrderLookup, BondKey, uc.localDim)
+                DC_Energy       +=  GetMFTBondEnergies(Expectations, Decompositions[i](U, Expectations), uc ; scaling, onsite_weight)
             end
         end
 

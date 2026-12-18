@@ -159,6 +159,29 @@ User-defined decomposition functions are not checked.
     CheckDecompositions(Interactions::Vector{<:Param}, Decomposition::Function) = CheckDecompositions(Interactions, fill(Decomposition, length(Interactions)))
 
 
+@doc """
+```julia
+ResolveDecompositions(Interactions::AbstractVector, Intra::Function, Inter::Function) --> (Vector{<:Param}, Vector{Function})
+```
+The interactions of one mean-field channel and their decompositions: `Intra` for a `Param` whose bonds are all on-site, `Inter`
+for one with none on-site; an entry `Param => f` uses its own `f`. A `Param` mixing both kinds of bond throws an `ArgumentError`.
+
+"""
+    function ResolveDecompositions(Interactions::AbstractVector, Intra::Function, Inter::Function)
+
+        Params          =   isempty(Interactions) ? Param{4, Float64}[] : map(x -> x isa Pair ? first(x) : x, Interactions)
+        Decompositions  =   Function[]
+        for (x, p) in zip(Interactions, Params)
+            onsite  =   [b.base == b.target && iszero(b.offset) for b in p.unitBonds]
+            !(x isa Pair) && any(onsite) && !all(onsite) && throw(ArgumentError("Interaction \"$(p.label)\" mixes on-site and inter-site bonds: put them in separate interaction Params."))
+            push!(Decompositions, x isa Pair ? last(x) : all(onsite) ? Intra : Inter)
+        end
+        CheckDecompositions(Params, Decompositions)
+
+        return Params, Decompositions
+    end
+
+
 
 
 end
