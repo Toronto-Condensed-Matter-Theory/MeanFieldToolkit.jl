@@ -24,8 +24,8 @@ The order parameter is calculated by taking the trace decomposition of the Green
         for bond in param.unitBonds
             ##### get Greens function on the bond
             G           =   GetBondCoorelation(Gr, bond, uc, bz)
-            ##### decompose the Greens function on the bond
-            decomposition   =   (tr( adjoint(bond.mat) * G) / (tr(adjoint(bond.mat) * bond.mat)))
+            ##### decompose the Greens function on the bond: tr(mat' G) / tr(mat' mat), written as Frobenius products
+            decomposition   =   dot(bond.mat, G) / sum(abs2, bond.mat)
             strength        =   (R == Float64 ? real(decomposition) : decomposition)
 
             push!(strengths, strength)
