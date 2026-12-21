@@ -28,6 +28,22 @@
         @test t["jj"] ≈ V * tr(Chi) * I             ##### Hartree on j from the density on i
         @test t["ij"] ≈ -V .* conj.(Chi_ij)         ##### Fock on the bond
     end
+
+    @testset "Fock-only decompositions: screened exchange" begin
+        V, W    =   0.7, 0.3
+        DD      =   DensityToPartonCoupling(Matrix{Float64}(I, 2, 2), Matrix{Float64}(I, 2, 2))
+        Chi_jj  =   ComplexF64[0.2 0.0; 0.0 0.5]
+        Chi_ij  =   ComplexF64[0.1+0.3im 0.05; -0.2im 0.4]
+        Chis    =   Dict("ii" => Chi, "jj" => Chi_jj, "ij" => Chi_ij)
+        f       =   InterQuarticToFock((W - V) .* DD, Chis)
+        @test keys(f) == Set(["ij"])
+        @test InterQuarticToHopping(V .* DD, Chis)["ij"] + f["ij"] ≈ -W .* conj.(Chi_ij)
+        ##### on-site U n_up n_dn: only the intervalley exchange; (1/2) g n n: -g <f^dag_b f_a>, same flavour included
+        @test IntraQuarticToFock(U .* Hubbard, Dict("ii" => Chi))["ii"] ≈ [0 -U * Chi[2, 1]; -U * Chi[1, 2] 0]
+        @test IntraQuarticToFock((W - V) / 2 .* DD, Dict("ii" => Chi))["ii"] ≈ -(W - V) .* transpose(Chi)
+        @test IntraQuarticToHopping(U .* Hubbard, Dict("ii" => Chi))["ii"] ≈
+              IntraQuarticToFock(U .* Hubbard, Dict("ii" => Chi))["ii"] + U .* [Chi[2, 2] 0; 0 Chi[1, 1]]
+    end
 end
 
 @testset "InterBond decompositions (pair hopping)" begin

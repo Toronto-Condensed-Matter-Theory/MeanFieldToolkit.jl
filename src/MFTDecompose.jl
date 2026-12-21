@@ -1,5 +1,5 @@
 module MFTDecompose
-    export InterQuarticToHopping, InterQuarticToPairing, IntraQuarticToHopping, IntraQuarticToPairing, InterBondQuarticToHopping, InterBondQuarticToPairing
+    export InterQuarticToHopping, InterQuarticToPairing, IntraQuarticToHopping, IntraQuarticToPairing, InterBondQuarticToHopping, InterBondQuarticToPairing, InterQuarticToFock, IntraQuarticToFock
     
     using TightBindingToolkit, LinearAlgebra, Tullio
 
@@ -69,6 +69,33 @@ The expectation values as a dictionary of matrices containing the expectation va
 
 @doc """
 ```julia
+InterQuarticToFock(Uij::Array{ComplexF64, 4}, Chis::Dict{String, Matrix{ComplexF64}}) --> Dict{String, Matrix{ComplexF64}}
+IntraQuarticToFock(Uii::Array{ComplexF64, 4}, Chis::Dict{String, Matrix{ComplexF64}}) --> Dict{String, Matrix{ComplexF64}}
+```
+The exchange (Fock) terms alone of [`InterQuarticToHopping`](@ref) and [`IntraQuarticToHopping`](@ref). With them an interaction
+can enter its Hartree and Fock terms with different strengths, as in screened exchange: `V => InterQuarticToHopping` plus
+`(W - V) => InterQuarticToFock` gives Hartree from V and Fock from W.
+
+"""
+    function InterQuarticToFock(Uij::Array{ComplexF64, 4}, Chis::Dict{String, Matrix{ComplexF64}}) :: Dict{String, Matrix{ComplexF64}}
+
+        Chi_ij  =   Chis["ij"]
+        @tullio t_ij[ a , b]    :=   - conj(Chi_ij[c, d]) * Uij[a, c, d, b]
+
+        return Dict("ij" => t_ij)
+    end
+
+    function IntraQuarticToFock(Uii::Array{ComplexF64, 4}, Chis::Dict{String, Matrix{ComplexF64}}) :: Dict{String, Matrix{ComplexF64}}
+
+        Chi_ii =    Chis["ii"]
+        @tullio t_ii[ a , b]    :=   - Chi_ii[c, d] * (Uii[c, b, a, d] + Uii[a, d, c, b])
+
+        return Dict("ii" => t_ii)
+    end
+
+
+@doc """
+```julia
 IntraQuarticToHopping(Uii::Array{ComplexF64, 4}, Chis::Dict{String, Matrix{ComplexF64}}) --> Dict{String, Matrix{ComplexF64}}
 ```
 Function to decompose a general density-type, intra-site quartic interaction into MFT pairing channels.
@@ -129,8 +156,10 @@ the pairing on i comes from the pair amplitude on j, and the pairing on j (from 
 
     ##### The built-in decompositions, and the one to use instead on the other kind of bond
     const IntraCounterpart  =   Dict{Function, Function}(InterQuarticToHopping => IntraQuarticToHopping, InterQuarticToPairing => IntraQuarticToPairing,
-                                                         InterBondQuarticToHopping => IntraQuarticToHopping, InterBondQuarticToPairing => IntraQuarticToPairing)
-    const InterCounterpart  =   Dict{Function, Function}(IntraQuarticToHopping => InterQuarticToHopping, IntraQuarticToPairing => InterQuarticToPairing)
+                                                         InterBondQuarticToHopping => IntraQuarticToHopping, InterBondQuarticToPairing => IntraQuarticToPairing,
+                                                         InterQuarticToFock => IntraQuarticToFock)
+    const InterCounterpart  =   Dict{Function, Function}(IntraQuarticToHopping => InterQuarticToHopping, IntraQuarticToPairing => InterQuarticToPairing,
+                                                         IntraQuarticToFock => InterQuarticToFock)
 
 @doc """
 ```julia
