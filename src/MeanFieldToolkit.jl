@@ -28,6 +28,10 @@ module MeanFieldToolkit
     using .MFTIter
     export DecomposeGr, MFTIterator, SolveFilling!
 
+    include("MFTSymmetries.jl")
+    using .MFTSymmetries
+    export SymmetryRotations
+
     include("MFTRun.jl")
     using .MFTRun
     export SolveMFT!

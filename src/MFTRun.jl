@@ -62,7 +62,7 @@ Solves the mean-field theory on the given `MFT` object, and returns the `SelfCon
 - If `Update_kwargs` is passed, then the keyword arguments are passed to the update function.
 - If `max_iter` is passed, then the maximum number of iterations is set to `max_iter`.
 - If `tol` is passed, then the tolerance for convergence is set to `tol`.
-- Any other keyword is passed to `FixedPoint!`, e.g. the saddle escape `stall_window`, `stall_drop`, `escape_iters`, `escape_alpha` (FixedPointToolkit >= 1.3).
+- Any other keyword is passed to `FixedPoint!`, e.g. `stall_window`, `stall_drop` and `escape` for the saddle escape, with `null_directions = SymmetryRotations(mft)` (see [`SymmetryRotations`](@ref)). Whether it converged, the escapes and the stability eigenvalue are in the `Status` of the returned `SelfCons` (FixedPointToolkit >= 1.7).
 
 """
     function SolveMFT!(mft::TBMFTModel{T, R} ; Update::Function = AndersonMixing, Update_kwargs::Dict{Symbol, Any} = Dict{Symbol, Any}(:alpha => 0.5), max_iter::Int64 = 100, tol::Float64 = 1e-6, Initial_range::Tuple{Float64, Float64} = (-0.5, 0.5), kwargs...) :: SelfCons where {T, R}
